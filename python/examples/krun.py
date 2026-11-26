@@ -158,7 +158,9 @@ class MyObserver(k.AcquisitionObserver):
         self.n_hits = 0
         
         print('Started frame %d.' % frame_idx)
-        print('X\tY\tToA\tfToA\tToT')
+        # The labels have to name what is actually printed below; these said
+        # ToA and fToA while four columns of timestamp and ToT went out.
+        print('Chip\tX\tY\tTimestamp\tToT')
 
     def frame_ended(self, frame_idx, completed, info):
         print('')
@@ -170,11 +172,18 @@ class MyObserver(k.AcquisitionObserver):
         print(' - start time: %d' % info.start_time)
         print(' - end time: %d' % info.end_time)
 
+        # One tail per chip on a second-generation readout, and the chips'
+        # timers need not agree. Only the first is shown here; a multi-chip
+        # program walks info.reporting_chips, as the C and C++ examples say.
+        if info.reporting_chips > 1:
+            print(' - note: %d chips reported, only the first is shown'
+                  % info.reporting_chips)
+
     def pixels_received(self, pixels):
         self.n_hits += len(pixels)
 
         for px in pixels:
-            print('%d\t%d\t%d\t%d' % (px.x, px.y, px.timestamp, px.tot))
+            print('%d\t%d\t%d\t%d\t%d' % (px.chip, px.x, px.y, px.timestamp, px.tot))
 
 
 def print_chip_id(device):

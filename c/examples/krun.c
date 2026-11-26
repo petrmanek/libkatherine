@@ -209,13 +209,14 @@ frame_started(void *user_ctx, uint32_t frame_idx)
 
     // Column labels have to follow the format actually printed, or a reader
     // silently misreads the wrong quantity. Not performance-critical: this
-    // runs once per frame, not once per hit.
+    // runs once per frame, not once per hit. Chip leads every variant, so a
+    // reader keys on it being there rather than on where the line ends.
     if (print_toa == KRUN_TOA_TIMESTAMP) {
-        printf("X\tY\tTimestamp\tToT\n");
+        printf("Chip\tX\tY\tTimestamp\tToT\n");
     } else if (print_toa == KRUN_TOA_SECONDS) {
-        printf("X\tY\tSeconds\tNanoseconds\tToT\n");
+        printf("Chip\tX\tY\tSeconds\tNanoseconds\tToT\n");
     } else {
-        printf("X\tY\tToA\tfToA\tToT\n");
+        printf("Chip\tX\tY\tToA\tfToA\tToT\n");
     }
 }
 
@@ -257,7 +258,7 @@ pixels_received_timestamp(void *user_ctx, const void *px, size_t count)
 
     const px_t *dpx = (const px_t *) px;
     for (size_t i = 0; i < count; ++i) {
-        printf("%d\t%d\t%" PRIu64 "\t%d\n", dpx[i].coord.x, dpx[i].coord.y, dpx[i].timestamp, dpx[i].tot);
+        printf("%u\t%d\t%d\t%" PRIu64 "\t%d\n", (unsigned) dpx[i].chip, dpx[i].coord.x, dpx[i].coord.y, dpx[i].timestamp, dpx[i].tot);
     }
 }
 
@@ -279,7 +280,7 @@ pixels_received_seconds(void *user_ctx, const void *px, size_t count)
         double nsec  = 0.0;
         katherine_tpx3_timestamp_to_seconds(dpx[i].timestamp, &sec, &nsec);
 
-        printf("%d\t%d\t%" PRIu64 "\t%.4f\t%d\n", dpx[i].coord.x, dpx[i].coord.y, sec, nsec, dpx[i].tot);
+        printf("%u\t%d\t%d\t%" PRIu64 "\t%.4f\t%d\n", (unsigned) dpx[i].chip, dpx[i].coord.x, dpx[i].coord.y, sec, nsec, dpx[i].tot);
     }
 }
 
@@ -307,7 +308,7 @@ pixels_received_counters(void *user_ctx, const void *px, size_t count)
         uint8_t ftoa = 0;
         katherine_tpx3_timestamp_to_toa_ftoa(shift, phase, dpx[i].timestamp, &toa, &ftoa);
 
-        printf("%d\t%d\t%" PRIu64 "\t%d\t%d\n", dpx[i].coord.x, dpx[i].coord.y, toa, ftoa, dpx[i].tot);
+        printf("%u\t%d\t%d\t%" PRIu64 "\t%d\t%d\n", (unsigned) dpx[i].chip, dpx[i].coord.x, dpx[i].coord.y, toa, ftoa, dpx[i].tot);
     }
 }
 

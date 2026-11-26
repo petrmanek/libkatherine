@@ -195,7 +195,9 @@ frame_started(int frame_idx)
     n_hits = 0;
 
     std::cerr << "Started frame " << frame_idx << "." << std::endl;
-    std::cerr << "X\tY\tToA\tfToA\tToT" << std::endl;
+    // The labels have to name what is actually printed below; these said
+    // ToA and fToA while four columns of timestamp and ToT went out.
+    std::cerr << "Chip\tX\tY\tTimestamp\tToT" << std::endl;
 }
 
 void
@@ -229,7 +231,8 @@ pixels_received(const mode::pixel_type *px, size_t count)
     n_hits += count;
 
     for (size_t i = 0; i < count; ++i) {
-        std::cerr << (unsigned) px[i].coord.x << '\t'
+        std::cerr << (unsigned) px[i].chip << '\t'
+                  << (unsigned) px[i].coord.x << '\t'
                   << (unsigned) px[i].coord.y << '\t'
                   << (unsigned long long) px[i].timestamp << '\t'
                   << (unsigned) px[i].tot << std::endl;

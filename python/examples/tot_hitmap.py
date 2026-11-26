@@ -7,12 +7,14 @@
 """Plot an integrated ToT hitmap from a pixel readout dump.
 
 The input file is expected to contain whitespace-separated pixel hits
-with columns X, Y, ToA, fToA and ToT (as printed e.g. by the krun
-example). Any surrounding non-hit lines (chip id, frame markers,
-statistics) are ignored. The ToT of every hit is summed into a 256x256
-matrix indexed by the Cartesian (X, Y) coordinates and shown with
-matplotlib's imshow(), origin at the bottom-left, zero-valued cells
-transparent.
+with columns Chip, X, Y, ToA, fToA and ToT (as printed e.g. by the krun
+example). A dump written before the chip column led the line has the
+same five columns without it, and is read too; the hitmap sums every
+chip into one 256x256 matrix either way. Any surrounding non-hit lines
+(chip id, frame markers, statistics) are ignored. The ToT of every hit
+is summed into a 256x256 matrix indexed by the Cartesian (X, Y)
+coordinates and shown with matplotlib's imshow(), origin at the
+bottom-left, zero-valued cells transparent.
 """
 
 import argparse
@@ -23,21 +25,51 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 SENSOR_DIM = 256
-COLUMNS = ['X', 'Y', 'ToA', 'fToA', 'ToT']
+COLUMNS = ['Chip', 'X', 'Y', 'ToA', 'fToA', 'ToT']
+
+# The same hit as written before the chip column led the line.
+LEGACY_COLUMNS = ['X', 'Y', 'ToA', 'fToA', 'ToT']
+
+# The three the hitmap actually reads.
+NEEDED = ['X', 'Y', 'ToT']
 
 
 def parse_hits(path):
-    # Read every line as up to 5 whitespace-separated fields, then keep
-    # only fully numeric rows. This drops the preamble, the header row
-    # and the trailing statistics without relying on fixed line numbers.
-    # index_col=False prevents pandas from treating the first column as an
-    # index when the leading non-hit line happens to have 6 fields.
+    # Read every line as up to 6 whitespace-separated fields, then keep the
+    # rows whose needed columns are numeric. This drops the preamble, the
+    # header row and the trailing statistics without relying on fixed line
+    # numbers. index_col=False prevents pandas from treating the first column
+    # as an index when a leading non-hit line happens to have 7 fields.
+    #
+    # The width must cover the widest hit line there is: a narrower names list
+    # does not truncate the extra field, it makes on_bad_lines drop the whole
+    # row, and the hitmap then comes out empty rather than wrong.
     with warnings.catch_warnings():
         # Truncating over-wide non-hit lines is intended, not data loss.
         warnings.simplefilter('ignore', pd.errors.ParserWarning)
-        df = pd.read_csv(path, sep=r'\s+', header=None, names=COLUMNS,
-                         index_col=False, on_bad_lines='skip')
-    df = df.apply(pd.to_numeric, errors='coerce').dropna().astype(int)
+        raw = pd.read_csv(path, sep=r'\s+', header=None,
+                          names=range(len(COLUMNS)),
+                          index_col=False, on_bad_lines='skip')
+    raw = raw.apply(pd.to_numeric, errors='coerce')
+
+    # Which layout a row is in follows from its width, because the two share
+    # no column position: six fields lead with the chip, five are a dump from
+    # before it did. Reading one as the other would land ToT where fToA was
+    # and plot a wrong hitmap rather than an empty one.
+    last = len(COLUMNS) - 1
+    wide = raw[raw[last].notna()].iloc[:, :len(COLUMNS)]
+    narrow = raw[raw[last].isna()].iloc[:, :len(LEGACY_COLUMNS)]
+
+    frames = []
+    if not wide.empty:
+        frames.append(wide.set_axis(COLUMNS, axis=1))
+    if not narrow.empty:
+        frames.append(narrow.set_axis(LEGACY_COLUMNS, axis=1))
+
+    df = (pd.concat(frames, ignore_index=True) if frames
+          else pd.DataFrame(columns=COLUMNS))
+    df = df.dropna(subset=NEEDED).copy()
+    df[NEEDED] = df[NEEDED].astype(int)
 
     in_range = (df['X'].between(0, SENSOR_DIM - 1)
                 & df['Y'].between(0, SENSOR_DIM - 1))
